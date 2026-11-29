@@ -266,8 +266,11 @@ def test_gateway_auth_wired_from_config() -> None:
 async def test_register_claw_app_no_platform() -> None:
     print("\n== register_claw_app() handles missing AINDY platform layer ==")
     try:
-        # Provide a fake key via env so load_config() inside register_claw_app succeeds.
+        # Provide a fake key via env so load_config() inside register_claw_app succeeds -- and take
+        # it back after: left in os.environ it outlived this test, and load_dotenv() never overrides
+        # a set variable, so every later live_llm test sent the fake key (401 "invalid x-api-key").
         import os as _os
+        _prior_key = _os.environ.get("ANTHROPIC_API_KEY")
         _os.environ.setdefault("ANTHROPIC_API_KEY", "sk-ant-test-fake")
 
         from claw.aindy.app_registration import register_claw_app
@@ -287,6 +290,11 @@ async def test_register_claw_app_no_platform() -> None:
     except Exception as e:
         check("register_claw_app no platform layer", FAIL, str(e))
         traceback.print_exc()
+    finally:
+        if _prior_key is None:
+            _os.environ.pop("ANTHROPIC_API_KEY", None)
+        else:
+            _os.environ["ANTHROPIC_API_KEY"] = _prior_key
 
 
 # ------------------------------------------------------------------

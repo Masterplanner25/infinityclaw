@@ -1,91 +1,78 @@
-Good call. The best bugs are the ones you find by actually using the thing.   -  Infinity claw - time to use 
+Session Handoff — Infinity Claw — 2026-11-29
 
-  To get started:
+> This file holds the LAST session only. The previous one (Weave options B and C, 70f01b5) is in git history.
 
-  # Start the gateway
-  venv\Scripts\python.exe -m claw start
+---
 
-  Then open http://127.0.0.1:18789/ in a browser and talk to it.
+## Why Claw got attention this session
 
-  A few things worth exercising early since they've had the least real-world exposure:
+aindy-runtime's tool-path strict mode (runtime `IDEM-13`, `AINDY_TOOL_IDEMPOTENCY_STRICT`) cannot become
+the runtime's default until a real consumer exercises it, and Claw is the only one: `claw.channel.send`
+delivers real Telegram messages through the runtime's `execute_tool` seam, declared `EXACTLY_ONCE`.
+The laptop has no memory to spare for it, so **Claw now runs on the app server** next to A.I.N.D.Y.
 
-  - Memory — does recall surface the right things, or is the noise-to-signal ratio off?
-  - Skills — drop a .md skill file in skills/ and see if it actually shapes behavior
-  - Knowledge indexing — put some files in the workspace dir, run claw workspace index, then ask questions that require
-  them
-  - claw doctor — run it and see if the output makes sense for your actual config
+## State at write time
 
-  The friction that matters most is the stuff that makes you go "ugh, that's annoying" within the first 10 minutes of
-  use — not the architectural stuff. That's what should drive what comes next.
+```
+master          8887441 (#6). ★ #7 MERGED INTO ITS STACKED BASE (fix/tests-recursion-and-silent-check),
+                NOT master: #8 carries it onto master and is OPEN. Until #8 merges, master has no
+                effects_strict, no runtime 2.42.0 floor, no probe, and is not pip-installable.
+server          Hetzner box, `ssh aindy@<tailnet address>` (Windows OpenSSH; see runtime EXP-022).
+                Container `claw-witness` running 9af2a82 (#7's merge commit), strict=True, Telegram polling,
+                ~253 MB of a 768 MB cap. Redeployed 2026-11-29 17:22Z.
+tests           laptop master 301 passed, 5 skipped; with #7: 305 passed. Server (clean install): 307 passed
+                (the 2 Postgres witness tests run there).
+soak window     2026-11-29 → ~12-06. Baseline before the 17:22Z recreate: 78 `success` effect rows, 0 other,
+                gate counters empty.
+```
 
-  If you hit something concrete (a bug, a confusing error, behavior that doesn't match expectation), drop it here and
-  we'll fix it.
+## What shipped
 
+| PR | What |
+|---|---|
+| #6 | **The suite ran itself.** `test_full_suite_regression` ran `pytest tests/` in a subprocess, which ran it again; on Windows the timeout killed only the venv launcher, so every run left orphaned full-suite interpreters (seven found, ~460 MB). It never failed because `check()` only records `[FAIL]`. `tests/conftest.py` now fails a test that recorded a FAIL; five subprocess reruns removed (413 s → 39 s); a stale fake fixed; three tests that call the real LLM and write `~/.claw` are `live_llm` (`CLAW_LIVE_LLM=1`). |
+| #7 (→ #8) | aindy-runtime **2.42.0** (from 2.22.0); `[aindy] effects_strict` / `AINDY_EFFECTS_STRICT` (lock wait 90 s, past the 60 s send timeout — the runtime's 60 s default would expire with a slow send); `scripts/effects_contention_probe.py`; **build-backend fixed** (`setuptools.backends.legacy` does not exist — Claw had never installed from source); `nodus-auth` and `aiogram>=3.34` declared (both imported undeclared; aiogram 3.29 caps pydantic<2.14). |
+| this PR | This handoff; `test_register_claw_app_no_platform` restores `ANTHROPIC_API_KEY` (it left `sk-ant-test-fake` in `os.environ`, and `load_dotenv()` never overrides, so later `live_llm` tests got 401). |
 
-  Session Handoff — Infinity Claw
+## Measured on the server
 
-  Branch: master (clean, pushed to origin)
-  Tests: 285/285
+| run | strict OFF | strict ON |
+|---|---|---|
+| live Telegram, 3 keys × 3 concurrent | 9 messages | **3** (6 replayed by the ledger) |
+| stub, 9 / 10 / 16 concurrent | every send delivers | one per key |
+| stub, 25 concurrent (5×5) | 25 | **21 — fails** (runtime `IDEM-15`: the lock shares the DB pool) |
 
-  ---
-  What happened this session
+Ordinary use never sends 16 copies of one message at once, so the soak is valid; the 25-way failure is
+the runtime's to fix before its default moves.
 
-  One commit landed:
+## Server layout (all outside the app's clone; the app deploys with `up -d` only)
 
-  70f01b5 — feat: Weave Options B & C — workspace replication + knowledge federation
+- `~/claw` — this repo. `~/claw-deploy/` — `Dockerfile` (python:3.11-slim + gcc/libc6-dev/libpq-dev:
+  the runtime pins psycopg2, no Linux wheel), `docker-compose.yml` (project `claw`, joins
+  `aindy-apps-monolith_default`), `claw.server.toml` (no secrets), `setup.sh` (idempotent), `.env` (600).
+- Database `claw_witness`, role `claw`, in the app's Postgres; runtime schema at Alembic 0022; witness
+  user `c6800321-de7d-4bf1-abfd-544bebd117b6`. **Not in the app's nightly backup** — a soak database.
 
-  ---
-  Weave Option B — Workspace Replication (push-based sync)
+## Recipes
 
-  Files changed:
-  - claw/config/schema.py — WeaveConfig.sync: bool = False
-  - claw/weave/model.py — WeaveSyncRequest model
-  - claw/weave/client.py — push_workspace(node, agent_id, documents, tasks) -> bool
-  - claw/workspace/store.py — sync_document() + upsert_task() — ID-based, LWW by updated_at
-  - claw/workspace/manager.py — async wrappers for both
-  - claw/workspace/tools.py — register_workspace_tools(..., sync_hook=None); fire-and-forget
-  asyncio.create_task(sync_hook(...)) after ws_create_document, ws_create_task, ws_update_task
-  - claw/gateway/server.py — sync hook wired in startup() when weave.sync=True; POST /weave/workspace/{agent_id}/sync
-  endpoint (gated on weave.enabled AND workspace.enabled AND weave.sync)
-  - tests/test_weave_sync.py — 23 tests
+```bash
+cd ~/claw-deploy
+bash setup.sh master && docker compose up -d claw       # redeploy (after #8 merges: master)
+docker logs --since 10m claw-witness                     # health
+docker exec claw-witness sh -c 'curl -s 127.0.0.1:18789/metrics/aindy | grep effect_gate'  # counters (reset on restart)
+# ledger (durable):
+docker exec -i aindy-apps-monolith-postgres-1 sh -c 'psql -U "$POSTGRES_USER" -d claw_witness -Atc "select status,count(*) from effect_records group by status"'
+# presence probe: STOP the gateway first (one Telegram poller per bot), then
+docker compose stop claw && docker compose run --rm --no-deps -T claw python scripts/effects_contention_probe.py \
+  --strict both --keys 3 --concurrency 3 --live --config /deploy/claw.server.toml --channel telegram --peer <chat id>
+docker compose up -d claw
+```
 
-  Key design decisions:
-  - Loop-safe by structure: incoming sync calls go directly to sync_document/upsert_task on the manager, never through
-  tool handlers, so the hook never re-fires on replicated writes
-  - LWW conflict resolution is timestamp-based (updated_at); equal timestamps are rejected (keep existing)
-  - sync_document differs from upsert_document: the former is ID-based (replication), the latter is name-based (agent
-  writes)
+**Read the counters and the ledger before every recreate** — the counter resets.
 
-  ---
-  Weave Option C — Knowledge Federation (pull-and-cache)
+## What's next
 
-  Files changed:
-  - claw/config/schema.py — WeaveConfig.knowledge_sync_interval: int = 0 (seconds; 0 = disabled)
-  - claw/knowledge/index.py — export_chunks(workspace_id) — returns all chunks ordered by (source_file, position)
-  - claw/weave/client.py — pull_knowledge_index(node, agent_id, local_index) — HTTP fetch → clear_workspace +
-  upsert_many via asyncio.to_thread; stores under peer:{node_id}:{agent_id} namespace; returns chunk count; skips
-  empty-content chunks; swallows all failures
-  - claw/gateway/server.py — GET /weave/workspace/{agent_id}/knowledge/export endpoint (inside knowledge block);
-  _knowledge_sync_loop background task in startup()
-  - claw/cli.py — claw weave sync-knowledge <node_id> <agent_id> subcommand
-  - tests/test_weave_knowledge_sync.py — 22 tests
-
-  Key design decisions:
-  - Pull is a full replacement: clear_workspace(peer_ns) then upsert_many — no incremental diffing
-  - First background sync fires after one full interval (not on startup) — avoids pounding peers on every restart
-  - pull_knowledge_index lives on WeaveClient but takes the index as a parameter; imports Chunk inline to avoid
-  module-level coupling
-  - _knowledge_sync_loop stored in _listener_tasks["weave-knowledge-sync"] so shutdown() cancels it automatically
-
-  ---
-  Current project state
-
-  - All deferred Weave options (B and C) are now complete
-  - docs/ROADMAP.md updated: both marked ✓ COMPLETE
-  - 285/285 tests
-
-  What's next
-
-  Nothing is scoped. The user explicitly chose to shift to real-usage feedback — run it, feel the friction, let that
-  guide what comes next rather than building toward the theoretical Phase 16 (security hardening) on the roadmap. The
-  natural entry point if returning to feature work is Phase 16, but real usage often surfaces different priorities.
+1. Merge **#8**, then redeploy from `master`.
+2. Use Claw on Telegram normally through ~12-06. At the end: no `pending` rows, `success` growing, no
+   `degraded*` in the gate counter.
+3. The runtime side (IDEM-15 fix, syscall-path measurement) is tracked in aindy-runtime `TECH_DEBT.md`.
