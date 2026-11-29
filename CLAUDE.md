@@ -2,12 +2,12 @@
 
 ## Project identity
 
-**Infinity Claw** (`claw` package, `C:\dev\claw`) is the first agent built on the Masterplan Infinite Weave Framework. It showcases the Nodus Language Ecosystem (nodus-lang 5.14.0, 29-package runtime) integrated with the AINDY execution kernel (aindy-runtime 2.22.0) as a production-grade personal AI assistant.
+**Infinity Claw** (`claw` package, `C:\dev\claw`) is the first agent built on the Masterplan Infinite Weave Framework. It showcases the Nodus Language Ecosystem (nodus-lang 6.0.1 via the runtime, 29-package runtime) integrated with the AINDY execution kernel (aindy-runtime 2.42.0) as a production-grade personal AI assistant.
 
 - GitHub: https://github.com/Masterplanner25/infinityclaw
 - Package version: 0.1.0
 - Python: 3.11+ (venv at `C:\dev\claw\venv`)
-- Tests: `pytest tests/ -q` → 301 passed, 5 skipped (2 need a bootstrapped Postgres, 3 are `live_llm`: `CLAW_LIVE_LLM=1`). Never break it.
+- Tests: `pytest tests/ -q` → 305 passed, 5 skipped (2 need a bootstrapped Postgres, 3 are `live_llm`: `CLAW_LIVE_LLM=1`). Never break it.
 - `tests/conftest.py` fails any test whose `check(...)` recorded FAIL (it used to pass silently). **Never add a test that reruns the suite or another test file in a subprocess** — one recursed into itself and orphaned interpreters on Windows.
 
 ## How to run

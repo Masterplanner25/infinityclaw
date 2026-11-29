@@ -1,6 +1,6 @@
 [build-system]
 requires = ["setuptools>=65"]
-build-backend = "setuptools.backends.legacy:build"
+build-backend = "setuptools.build_meta"
 
 [project]
 name = "claw"
@@ -34,6 +34,9 @@ dependencies = [
     "nodus-memory>=0.1.0",
     "nodus-mcp>=0.1.0",
     "nodus-sdk>=0.1.0",
+    # claw/auth + claw/gateway/auth import it; it was never declared (found installing on a server).
+    # Capped at the tested line: 0.2.0 is out and untried here.
+    "nodus-auth>=0.1.0,<0.2",
 ]
 
 [project.optional-dependencies]
@@ -41,8 +44,15 @@ dependencies = [
 # venv carried aindy-runtime 1.4.0 undeclared for months -- the same "depends on what the
 # runtime installs, not what it declares" shape the runtime files as PACK-DEBT-6 / DEBT-COMPAT-1.
 aindy = [
-    "aindy-runtime>=2.22.0,<3.0",
+    # 2.42.0: IDEM-13's tool-path strict mode ([aindy] effects_strict) exists from 2.23.0; 2.41.1 is a
+    # guest memory-ceiling security fix; 2.42.0 is the release the app runs (nodus-lang 6.0.1).
+    "aindy-runtime>=2.42.0,<3.0",
     "aindy-sdk>=1.0.1",  # 1.0.0's events.emit sent `type` for `event_type` (422 on every call)
+]
+# claw_telegram imports aiogram lazily, so nothing declared it. 3.34 is the first that accepts the
+# pydantic 2.14 aindy-runtime pins (3.29 caps pydantic<2.14).
+telegram = [
+    "aiogram>=3.34.0,<4",
 ]
 
 [project.scripts]

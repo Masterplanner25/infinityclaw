@@ -114,6 +114,9 @@ def _overlay_env(raw: dict[str, Any]) -> None:
     if aindy_effects := os.environ.get("AINDY_EFFECTS_BACKEND"):
         raw.setdefault("aindy", {})["effects_backend"] = aindy_effects
 
+    if aindy_strict := os.environ.get("AINDY_EFFECTS_STRICT"):
+        raw.setdefault("aindy", {})["effects_strict"] = aindy_strict.strip().lower() in {"1", "true", "yes", "on"}
+
 
 def _ensure_credential(raw: dict[str, Any]) -> None:
     """Guarantee at least one Anthropic credential exists."""

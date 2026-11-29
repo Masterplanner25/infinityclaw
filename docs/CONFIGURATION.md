@@ -362,6 +362,7 @@ AINDY execution kernel integration.
 | `mounted` | bool | `false` | Set to `true` when Claw is registered inside the AINDY platform layer. Bypasses auth, suppresses `/health`/`/ready`. |
 | `effects_backend` | string | `"local"` | `"local"`: channel adapters send directly. `"aindy"`: every outbound message goes through the runtime's tool seam (`execute_tool`, tool `claw.channel.send`, `EXACTLY_ONCE`) — a retry of the same message in the same turn is refused by the runtime's effect ledger and never reaches the adapter. Runtime `SUBSTRATE-WITNESS-1`. Env: `AINDY_EFFECTS_BACKEND`. |
 | `database_url` | string | `""` | The runtime's Postgres, required with `effects_backend = "aindy"` (the runtime is embedded in-process; the ledger is a table). Bootstrap it once with `aindy-runtime bootstrap-schema`. SQLite is refused. Env: `AINDY_DATABASE_URL`. |
+| `effects_strict` | bool | `false` | With `effects_backend = "aindy"`: a **concurrent** duplicate of one message waits for the first send and replays it, instead of sending again (runtime `IDEM-13`, `AINDY_TOOL_IDEMPOTENCY_STRICT`; the wait is set to 90 s, past the 60 s send timeout). Off is the runtime's default, where concurrent duplicates each deliver; a sequential retry is refused either way. Needs aindy-runtime ≥ 2.23.0. An explicit `AINDY_TOOL_IDEMPOTENCY_STRICT` in the environment wins. Rerun the evidence with `scripts/effects_contention_probe.py`. Env: `AINDY_EFFECTS_STRICT`. |
 
 ```toml
 [aindy]

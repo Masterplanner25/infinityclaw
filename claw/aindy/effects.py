@@ -44,6 +44,11 @@ logger = logging.getLogger(__name__)
 TOOL_NAME = "claw.channel.send"
 CAPABILITY = "channel.send"
 _SEND_TIMEOUT_S = 60.0
+# IDEM-13 strict mode: how long a concurrent duplicate waits for the first send before the runtime
+# gives up and lets it send too (counted `degraded_lock_timeout`). It MUST outlast a send: the
+# runtime's own default (60 s) equals _SEND_TIMEOUT_S, so a slow first send and its duplicate's wait
+# would expire together and the duplicate would deliver.
+_STRICT_WAIT_S = _SEND_TIMEOUT_S + 30.0
 
 _ARGS_SCHEMA = {
     "type": "object",
@@ -69,7 +74,8 @@ class DeliveryRefused(RuntimeError):
 class AINDYEffectSeam:
     """Routes ``ChannelAdapterRegistry.send`` through ``AINDY.agents.tool_registry.execute_tool``."""
 
-    def __init__(self, *, user_id: str, database_url: str, registry: "ChannelAdapterRegistry") -> None:
+    def __init__(self, *, user_id: str, database_url: str, registry: "ChannelAdapterRegistry",
+                 strict: bool = False) -> None:
         if not database_url:
             raise ValueError("[aindy] effects_backend = 'aindy' needs [aindy] database_url (or AINDY_DATABASE_URL)")
         if database_url.startswith("sqlite"):
@@ -90,6 +96,7 @@ class AINDYEffectSeam:
         self._user_id = str(user_id)
         self._database_url = database_url
         self._registry = registry
+        self._strict = bool(strict)
         self._loop: Optional[asyncio.AbstractEventLoop] = None
         self._tokens: dict[str, tuple[str, dict[str, Any]]] = {}  # session_key -> (run_id, token)
         self._session_factory: Any = None
@@ -101,9 +108,7 @@ class AINDYEffectSeam:
     def start(self, loop: asyncio.AbstractEventLoop) -> None:
         """Embed the runtime: point it at the database, register the tool, keep the seam."""
         self._loop = loop
-        os.environ["DATABASE_URL"] = self._database_url
-        # MEB-0: the tool-path idempotency gate is opt-in in the runtime; this seam IS the opt-in.
-        os.environ.setdefault("AINDY_TOOL_IDEMPOTENCY", "1")
+        self._apply_runtime_env()
 
         from AINDY.agents.tool_registry import TOOL_REGISTRY, execute_tool, register_tool
         from AINDY.db.database import SessionLocal
@@ -132,8 +137,22 @@ class AINDYEffectSeam:
         self._session_factory = SessionLocal
         self._execute_tool = execute_tool
         self.started = True
-        logger.info("[aindy_effects] delivery routed through execute_tool (%s, EXACTLY_ONCE) user=%s",
-                    TOOL_NAME, self._user_id)
+        logger.info("[aindy_effects] delivery routed through execute_tool (%s, EXACTLY_ONCE) user=%s strict=%s",
+                    TOOL_NAME, self._user_id, self.strict_active)
+
+    def _apply_runtime_env(self) -> None:
+        """The runtime reads these at call time. An operator's explicit env value always wins."""
+        os.environ["DATABASE_URL"] = self._database_url
+        # MEB-0: the tool-path idempotency gate is opt-in in the runtime; this seam IS the opt-in.
+        os.environ.setdefault("AINDY_TOOL_IDEMPOTENCY", "1")
+        if self._strict:
+            os.environ.setdefault("AINDY_TOOL_IDEMPOTENCY_STRICT", "1")
+            os.environ.setdefault("AINDY_TOOL_IDEMPOTENCY_STRICT_WAIT_SECONDS", str(int(_STRICT_WAIT_S)))
+
+    @property
+    def strict_active(self) -> bool:
+        """What the runtime will actually do -- the env it reads, not the config that asked."""
+        return os.environ.get("AINDY_TOOL_IDEMPOTENCY_STRICT", "").strip().lower() in {"1", "true", "yes", "on"}
 
     # ── the tool body: runs in a worker thread, inside execute_tool ─────────────
 

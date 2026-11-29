@@ -161,6 +161,10 @@ class AINDYConfig(BaseModel):
     # (execute_tool, EXACTLY_ONCE). "local" = adapters send directly, as before.
     effects_backend: str = "local"  # "local" | "aindy"
     database_url: str = ""          # the runtime's Postgres; required when effects_backend = "aindy"
+    # Runtime IDEM-13: with effects_backend = "aindy", a CONCURRENT duplicate of one message waits for
+    # the first send and replays it, instead of sending again. Off = the runtime's default, where
+    # concurrent duplicates each deliver (measured: 5 concurrent sends of one key -> 5 messages).
+    effects_strict: bool = False
 
 
 class CoordinationConfig(BaseModel):

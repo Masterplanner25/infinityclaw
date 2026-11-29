@@ -106,6 +106,7 @@ class ClawGateway:
                 user_id=config.aindy.user_id,
                 database_url=config.aindy.database_url,
                 registry=self.channel_registry,
+                strict=config.aindy.effects_strict,
             )
 
         # Memory
