@@ -50,6 +50,9 @@ claw = "claw.cli:main"
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+markers = [
+    "live_llm: calls the real LLM provider with the key in claw.toml and writes ~/.claw state; runs only with CLAW_LIVE_LLM=1",
+]
 
 [tool.setuptools.packages.find]
 where = ["."]

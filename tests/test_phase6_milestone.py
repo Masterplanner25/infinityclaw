@@ -306,51 +306,6 @@ def test_cli_daemon_commands() -> None:
 
 
 # ------------------------------------------------------------------
-# 7. Full regression — Phase 4+5 tests still pass
-# ------------------------------------------------------------------
-
-def test_phase4_regression() -> None:
-    print("\n== Phase 4 regression ==")
-    try:
-        import subprocess
-        r = subprocess.run(
-            [sys.executable, "tests/test_phase4_milestone.py"],
-            capture_output=True, text=True, timeout=180,
-        )
-        if "30/30 passed" in r.stdout:
-            check("Phase 4 milestone (30/30)", PASS)
-        else:
-            # Extract result line
-            for line in r.stdout.splitlines():
-                if "Results:" in line:
-                    check("Phase 4 milestone", FAIL if "failed" in line else PASS, line.strip())
-                    return
-            check("Phase 4 milestone", FAIL, r.stdout[-200:])
-    except Exception as e:
-        check("Phase 4 regression", FAIL, str(e))
-
-
-def test_phase5_regression() -> None:
-    print("\n== Phase 5 regression ==")
-    try:
-        import subprocess
-        r = subprocess.run(
-            [sys.executable, "tests/test_phase5_milestone.py"],
-            capture_output=True, text=True, timeout=180,
-        )
-        if "43/43 passed" in r.stdout:
-            check("Phase 5 milestone (43/43)", PASS)
-        else:
-            for line in r.stdout.splitlines():
-                if "Results:" in line:
-                    check("Phase 5 milestone", FAIL if "failed" in line else PASS, line.strip())
-                    return
-            check("Phase 5 milestone", FAIL, r.stdout[-200:])
-    except Exception as e:
-        check("Phase 5 regression", FAIL, str(e))
-
-
-# ------------------------------------------------------------------
 # Main
 # ------------------------------------------------------------------
 
@@ -369,8 +324,6 @@ def main() -> None:
     test_cli_doctor()
     test_cli_daemon_commands()
     asyncio.run(run_async_tests())
-    test_phase4_regression()
-    test_phase5_regression()
 
     print()
     print("=" * 60)

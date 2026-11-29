@@ -309,30 +309,6 @@ def test_build_app_signature() -> None:
 
 
 # ------------------------------------------------------------------
-# 11. Regression: full pytest suite
-# ------------------------------------------------------------------
-
-def test_full_suite_regression() -> None:
-    print("\n== Full pytest suite regression ==")
-    try:
-        import subprocess
-        r = subprocess.run(
-            [sys.executable, "-m", "pytest", "tests/", "-q", "--tb=short"],
-            capture_output=True, text=True, timeout=300,
-            cwd=str(ROOT),
-        )
-        if r.returncode == 0:
-            lines = r.stdout.strip().splitlines()
-            summary = lines[-1] if lines else ""
-            check("Full pytest suite", PASS, summary)
-        else:
-            tail = (r.stdout + r.stderr)[-400:]
-            check("Full pytest suite", FAIL, tail)
-    except Exception as e:
-        check("Full pytest suite regression", FAIL, str(e))
-
-
-# ------------------------------------------------------------------
 # Main
 # ------------------------------------------------------------------
 
@@ -355,7 +331,6 @@ def main() -> None:
     asyncio.run(run_async_tests())
     test_gateway_auth_wired_from_config()
     test_build_app_signature()
-    test_full_suite_regression()
 
     print()
     print("=" * 60)

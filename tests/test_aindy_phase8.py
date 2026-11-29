@@ -240,7 +240,7 @@ def test_agent_dispatcher_dispatch_success() -> None:
         gw = mock.MagicMock()
         gw.config.agents.agents = [AgentConfig(id="main"), AgentConfig(id="researcher")]
 
-        async def _fake_run(agent_id, prompt, context=""):
+        async def _fake_run(agent_id, prompt, context="", session_key=""):
             return f"Result for {agent_id}: {prompt}"
 
         gw.run_agent_turn = _fake_run

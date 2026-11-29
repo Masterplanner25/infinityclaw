@@ -12,6 +12,8 @@ import sys
 import traceback
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT))
 os.chdir(ROOT)
@@ -284,6 +286,7 @@ async def test_pairing_api() -> None:
 # 9. WebSocket — via Starlette TestClient (sync, real lifespan)
 # ------------------------------------------------------------------
 
+@pytest.mark.live_llm
 def test_websocket() -> None:
     print("\n== WebSocket ==")
     try:
@@ -359,6 +362,7 @@ def test_websocket() -> None:
 # 10. CronManager — job registration + direct fire
 # ------------------------------------------------------------------
 
+@pytest.mark.live_llm
 async def test_cron_manager() -> None:
     print("\n== CronManager ==")
     try:
