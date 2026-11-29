@@ -113,3 +113,65 @@ async def test_the_gateway_delivers_through_the_seam_when_configured_else_the_re
     gateway._effects.send.assert_awaited_once_with(channel_id="discord", peer_id="p1", content="hi",
                                                    session_key="s1", message_key="s1:t1:2", thread_id=None)
     gateway.channel_registry.send.assert_not_awaited()
+
+
+# ── IDEM-13 strict mode: the config switch, and what the runtime will actually read ───────────
+
+_RUNTIME_ENV = ("DATABASE_URL", "AINDY_TOOL_IDEMPOTENCY", "AINDY_TOOL_IDEMPOTENCY_STRICT",
+                "AINDY_TOOL_IDEMPOTENCY_STRICT_WAIT_SECONDS")
+
+
+@pytest.fixture
+def clean_runtime_env(monkeypatch):
+    for name in _RUNTIME_ENV:
+        monkeypatch.delenv(name, raising=False)
+    return monkeypatch
+
+
+def test_strict_off_leaves_the_runtime_default(clean_runtime_env):
+    import os
+
+    seam = _seam()
+    seam._apply_runtime_env()
+    assert os.environ["AINDY_TOOL_IDEMPOTENCY"] == "1"  # the gate is still this seam's opt-in
+    assert "AINDY_TOOL_IDEMPOTENCY_STRICT" not in os.environ
+    assert seam.strict_active is False
+
+
+def test_strict_on_engages_the_lock_and_waits_longer_than_a_send(clean_runtime_env):
+    import os
+
+    from claw.aindy.effects import _SEND_TIMEOUT_S
+
+    seam = AINDYEffectSeam(user_id=USER, database_url="postgresql://x/y", registry=MagicMock(), strict=True)
+    seam._apply_runtime_env()
+    assert os.environ["AINDY_TOOL_IDEMPOTENCY_STRICT"] == "1"
+    assert seam.strict_active is True
+    # a duplicate whose wait expires with the first send's timeout delivers anyway
+    assert float(os.environ["AINDY_TOOL_IDEMPOTENCY_STRICT_WAIT_SECONDS"]) > _SEND_TIMEOUT_S
+
+
+def test_an_operators_explicit_env_wins_over_the_config(clean_runtime_env):
+    clean_runtime_env.setenv("AINDY_TOOL_IDEMPOTENCY_STRICT", "0")
+    seam = AINDYEffectSeam(user_id=USER, database_url="postgresql://x/y", registry=MagicMock(), strict=True)
+    seam._apply_runtime_env()
+    assert seam.strict_active is False  # reports what the runtime reads, not what the config asked
+
+
+def test_the_strict_switch_reaches_the_seam_from_config_and_env(monkeypatch, tmp_path):
+    from claw.config.loader import load_config
+    from claw.gateway.server import ClawGateway
+
+    toml = tmp_path / "claw.toml"
+    toml.write_text(
+        '[[credentials]]\nprovider = "anthropic"\napi_key = "sk-test"\n'
+        f'[aindy]\nenabled = true\neffects_backend = "aindy"\nuser_id = "{USER}"\n'
+        'database_url = "postgresql://x/y"\n[memory]\ndb_path = ":memory:"\n',
+        encoding="utf-8",
+    )
+    monkeypatch.delenv("AINDY_EFFECTS_STRICT", raising=False)
+    assert load_config(toml).aindy.effects_strict is False
+    monkeypatch.setenv("AINDY_EFFECTS_STRICT", "1")
+    cfg = load_config(toml)
+    assert cfg.aindy.effects_strict is True
+    assert ClawGateway(cfg)._effects._strict is True
