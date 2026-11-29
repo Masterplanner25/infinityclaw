@@ -7,7 +7,8 @@
 - GitHub: https://github.com/Masterplanner25/infinityclaw
 - Package version: 0.1.0
 - Python: 3.11+ (venv at `C:\dev\claw\venv`)
-- Tests: `pytest tests/ -q` → 285/285 (never break this baseline)
+- Tests: `pytest tests/ -q` → 301 passed, 5 skipped (2 need a bootstrapped Postgres, 3 are `live_llm`: `CLAW_LIVE_LLM=1`). Never break it.
+- `tests/conftest.py` fails any test whose `check(...)` recorded FAIL (it used to pass silently). **Never add a test that reruns the suite or another test file in a subprocess** — one recursed into itself and orphaned interpreters on Windows.
 
 ## How to run
 

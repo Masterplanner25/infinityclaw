@@ -11,6 +11,8 @@ import sys
 import traceback
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT))
 os.chdir(ROOT)
@@ -468,6 +470,7 @@ async def test_auth_endpoints() -> None:
 # 10. WebSocket with memory active — end-to-end
 # ------------------------------------------------------------------
 
+@pytest.mark.live_llm
 def test_webchat_with_memory() -> None:
     print("\n== WebChat + memory (end-to-end) ==")
     try:

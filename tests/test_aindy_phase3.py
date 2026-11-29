@@ -403,26 +403,6 @@ async def test_audit_trail_execution_unit_id() -> None:
 
 
 # ------------------------------------------------------------------
-# 9. Regression: Phase 2 tests still pass
-# ------------------------------------------------------------------
-
-def test_phase2_regression() -> None:
-    print("\n== Phase 2 regression ==")
-    try:
-        import subprocess
-        r = subprocess.run(
-            [sys.executable, "tests/test_aindy_phase2.py"],
-            capture_output=True, text=True, timeout=120,
-        )
-        if r.returncode == 0:
-            check("AINDY Phase 2 regression", PASS)
-        else:
-            check("AINDY Phase 2 regression", FAIL, r.stdout[-200:] + r.stderr[-100:])
-    except Exception as e:
-        check("Phase 2 regression", FAIL, str(e))
-
-
-# ------------------------------------------------------------------
 # Main
 # ------------------------------------------------------------------
 
@@ -443,7 +423,6 @@ def main() -> None:
     print("=" * 60)
 
     asyncio.run(run_async_tests())
-    test_phase2_regression()
 
     print()
     print("=" * 60)

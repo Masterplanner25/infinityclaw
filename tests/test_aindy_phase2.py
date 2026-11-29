@@ -354,32 +354,6 @@ async def test_agent_isolation() -> None:
 
 
 # ------------------------------------------------------------------
-# 10. Regression — existing Phase 6 tests still pass
-# ------------------------------------------------------------------
-
-def test_phase6_regression() -> None:
-    print("\n== Phase 6 regression ==")
-    try:
-        import subprocess
-        r = subprocess.run(
-            [sys.executable, "tests/test_phase6_milestone.py"],
-            capture_output=True, text=True, timeout=180,
-        )
-        output = r.stdout + r.stderr
-        # Phase 6 passes when no FAIL lines appear and exit code is 0
-        if r.returncode == 0 and "FAIL" not in output:
-            check("Phase 6 milestone regression", PASS)
-        else:
-            for line in output.splitlines():
-                if "Results:" in line:
-                    check("Phase 6 milestone regression", FAIL, line.strip())
-                    return
-            check("Phase 6 milestone regression", FAIL, output[-300:])
-    except Exception as e:
-        check("Phase 6 regression", FAIL, str(e))
-
-
-# ------------------------------------------------------------------
 # Main
 # ------------------------------------------------------------------
 
@@ -401,7 +375,6 @@ def main() -> None:
     print("=" * 60)
 
     asyncio.run(run_async_tests())
-    test_phase6_regression()
 
     print()
     print("=" * 60)
