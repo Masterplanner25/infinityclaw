@@ -19,7 +19,7 @@ Stub adapter (default; nothing leaves the process, each send takes --send-ms):
 
     python scripts/effects_contention_probe.py --strict both
 
-Live channel (real messages -- K*C of them with strict off, K with it on):
+Live channel (real messages -- 1 warm-up, then K*C with strict off and K with it on):
 
     python scripts/effects_contention_probe.py --strict both --live --config claw.toml \
         --channel telegram --peer <chat id>
@@ -156,8 +156,18 @@ async def _main(args) -> int:
         channel, peer = _StubAdapter.channel_id, "probe-peer"
 
     registry = _CountingRegistry(inner)
-    seam = AINDYEffectSeam(user_id=user_id, database_url=db_url, registry=registry)
+    # strict=True only so the seam sets the same lock wait the real config gets (90 s, past the send
+    # timeout); each phase then sets the strict flag itself, and the runtime reads it per call.
+    seam = AINDYEffectSeam(user_id=user_id, database_url=db_url, registry=registry, strict=True)
     seam.start(asyncio.get_running_loop())
+    # ★ Warm up with ONE send first. The runtime loads its capability bundle on the first tool
+    # call, in a subprocess, with no lock: N callers that all arrive cold spawn N interpreters
+    # (~55 MB each; 25 at once was SIGKILLed past 1.5 GB). A live gateway warms on its first
+    # message; the burst below must measure contention, not that cold start.
+    warm = f"probe-warmup-{uuid.uuid4().hex[:8]}"
+    await seam.send(channel_id=channel, peer_id=peer, content=f"[contention probe] warm-up {warm}",
+                    session_key=warm, message_key=f"{warm}:0")
+    registry.sends.clear()
     print(f"seam started: channel={channel} live={args.live} "
           f"strict wait={os.environ.get('AINDY_TOOL_IDEMPOTENCY_STRICT_WAIT_SECONDS', 'runtime default')}s")
 
