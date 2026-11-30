@@ -1,4 +1,4 @@
-Session Handoff — Infinity Claw — 2026-11-29
+Session Handoff — Infinity Claw — 2026-11-29 (updated 2026-11-30)
 
 > This file holds the LAST session only. The previous one (Weave options B and C, 70f01b5) is in git history.
 
@@ -25,6 +25,18 @@ tests           laptop master 301 passed, 5 skipped; with #7: 305 passed. Server
 soak window     2026-11-29 → ~12-06. Baseline before the 17:22Z recreate: 78 `success` effect rows, 0 other,
                 gate counters empty.
 ```
+
+## ★ Update 2026-11-30 01:09Z — runtime 2.43.0
+
+aindy-runtime **2.43.0** is released (IDEM-15 pool fix, provider single-flight, SIGHUP fix; syscall strict lock
+default ON). This PR (#10) raises the floor to it. The server runs **#10's branch** (`4cc70b1`, runtime 2.43.0,
+strict=True, ~253 MB); switch to `master` after it merges (`bash setup.sh master && docker compose up -d claw`).
+Server suite on 2.43.0: 307 passed, 3 skipped.
+
+**Soak baseline at this recreate:** 102 `success`, 1 `pending` (`332446d5`, 2026-11-29 17:52Z — a pool-starved
+probe, not real traffic), gate counters empty. **Any `pending` row created after 01:09Z on 2026-11-30 is a finding.**
+The 25-way probe that failed on 2.42.0 (21 sends for 5 keys) has not been re-run on 2.43.0 here; the runtime measured
+it at one per key.
 
 ## What shipped
 
