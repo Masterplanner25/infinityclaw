@@ -4,6 +4,10 @@
 
 ## Running tests
 
+CI runs the full suite on every PR against a real Postgres, with the witness tests required to write to the
+ledger; it is a required check on `master`. See [`CI.md`](CI.md) for what each check proves and how to
+reproduce it. On the deployment server use `deploy/run-suite.sh`, never `docker compose run … pytest`.
+
 ```powershell
 venv\Scripts\python.exe -m pytest tests/ -q          # full suite
 venv\Scripts\python.exe -m pytest tests/ -q -x       # stop on first failure

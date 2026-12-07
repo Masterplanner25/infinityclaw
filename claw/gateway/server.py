@@ -8,7 +8,7 @@ import time
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from fastapi import APIRouter, FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
@@ -43,6 +43,10 @@ from claw.knowledge.injector import KnowledgeInjector
 from claw.permissions.enforcer import PermissionDenied, PermissionEnforcer
 from claw_webchat.adapter import WebChatAdapter
 from .auth import GatewayAuth
+
+if TYPE_CHECKING:  # imported lazily at startup; named here for the annotations only
+    from claw.coordination.dispatcher import AgentDispatcher
+    from claw.cron.manager import CronManager
 
 logger = logging.getLogger(__name__)
 

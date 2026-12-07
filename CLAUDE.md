@@ -2,12 +2,13 @@
 
 ## Project identity
 
-**Infinity Claw** (`claw` package, `C:\dev\claw`) is the first agent built on the Masterplan Infinite Weave Framework. It showcases the Nodus Language Ecosystem (nodus-lang 6.0.1 via the runtime, 29-package runtime) integrated with the AINDY execution kernel (aindy-runtime 2.42.0) as a production-grade personal AI assistant.
+**Infinity Claw** (`claw` package, `C:\dev\claw`) is the first agent built on the Masterplan Infinite Weave Framework. It showcases the Nodus Language Ecosystem (nodus-lang 6.4.0 via the runtime, 29-package runtime) integrated with the AINDY execution kernel (aindy-runtime 2.44.0) as a production-grade personal AI assistant.
 
 - GitHub: https://github.com/Masterplanner25/infinityclaw
 - Package version: 0.1.0
 - Python: 3.11+ (venv at `C:\dev\claw\venv`)
-- Tests: `pytest tests/ -q` → 305 passed, 5 skipped (2 need a bootstrapped Postgres, 3 are `live_llm`: `CLAW_LIVE_LLM=1`). Never break it.
+- Tests: `pytest tests/ -q` → 322 passed, 3 skipped `live_llm` (`CLAW_LIVE_LLM=1`) when a bootstrapped Postgres is configured, as in CI; locally without one the 2 Postgres witness tests also skip. Never break it.
+- **`master` is protected: every change is a PR, and four required checks must pass on a branch up to date with `master`** — `Lint`, `Tests (PostgreSQL)`, `Package Build`, `pip-audit (OSV)` (`.github/workflows/ci.yml`). Admins included. What each proves, how to reproduce it, and the rules for changing them: `docs/CI.md`. A required check gets no `paths:` filter and no job-level `if:`; renaming a job renames the check.
 - `tests/conftest.py` fails any test whose `check(...)` recorded FAIL (it used to pass silently). **Never add a test that reruns the suite or another test file in a subprocess** — one recursed into itself and orphaned interpreters on Windows.
 
 ## How to run
@@ -279,6 +280,7 @@ Operational docs (config, API, deployment, channels, tests, tutorials):
 | `docs/API_REFERENCE.md` | REST + WebSocket endpoints, auth methods, request/response shapes |
 | `docs/DEPLOYMENT.md` | Standalone vs. mounted mode, process management (systemd/NSSM/pm2), nginx TLS, Weave multi-node setup |
 | `docs/CHANNELS.md` | Per-adapter setup and config — WebChat, Discord, Telegram, Slack, Matrix, Signal |
+| `docs/CI.md` | The four required checks on `master`, branch protection, reproducing each check locally, rules for changing them, testing on the server (`deploy/run-suite.sh`) |
 | `docs/TEST_STRATEGY.md` | Suite layout (3 generations, 16 files, 218 functions), testing patterns, coverage gaps, guidelines for adding tests |
 | `docs/CHANGELOG.md` | Version history; v0.1.0 covers all 14 phases |
 | `docs/tutorials/01-multi-agent-setup.md` | Multi-agent coordination walkthrough: delegation, cross-agent memory, channel routing |
