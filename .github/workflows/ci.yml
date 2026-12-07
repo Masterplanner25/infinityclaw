@@ -1,0 +1,177 @@
+name: Claw CI
+
+# Every job here is a REQUIRED status check on `master` (see docs/CI.md). So:
+#   * no `paths:` filter and no job-level `if:` — a filtered required check never reports on an
+#     unrelated PR and blocks it forever;
+#   * renaming a job's `name:` renames the check: change the branch-protection rule in the same PR.
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  schedule:
+    # Weekly, Monday 08:00 UTC: pip-audit asks about the OUTSIDE world, so an unchanged `master`
+    # can go red on a newly published advisory with no PR open to report it.
+    - cron: "0 8 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - run: python -m pip install "ruff==0.15.14"
+      # The crash class only: syntax errors, invalid comparisons/statements, undefined names. The
+      # default rule set reports ~80 more (mostly unused imports) on today's tree; widening the
+      # selection is a separate cleanup, not something to switch on red.
+      - name: ruff (E9, F63, F7, F82)
+        run: >-
+          ruff check --select E9,F63,F7,F82 --output-format github
+          claw claw_webchat claw_telegram claw_discord claw_slack claw_matrix claw_signal tests scripts
+
+  test:
+    name: Tests (PostgreSQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        # The image the server's Postgres runs; the runtime's effect ledger needs pgvector.
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: claw
+          POSTGRES_PASSWORD: claw
+          POSTGRES_DB: claw_ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U claw -d claw_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      # The witness tests (tests/test_effects_witness_live.py) read AINDY_DATABASE_URL and
+      # AINDY_CLAW_USER_ID and SKIP without them; the runtime reads DATABASE_URL.
+      DATABASE_URL: postgresql://claw:claw@localhost:5432/claw_ci
+      AINDY_DATABASE_URL: postgresql://claw:claw@localhost:5432/claw_ci
+      # The config loader refuses to start without an LLM credential. A placeholder satisfies it;
+      # only `live_llm` tests (opt-in, CLAW_LIVE_LLM=1) call the provider, and they skip here.
+      ANTHROPIC_API_KEY: sk-ant-ci-placeholder-not-a-key
+      SECRET_KEY: ci-only-secret-key-not-used-anywhere-else-0123456789
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install (the server's extras)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libpq-dev
+          python -m pip install --upgrade pip
+          python -m pip install ".[aindy,telegram]" "pytest>=8" "pytest-asyncio>=0.23"
+          python -m pip check
+      - name: Bootstrap the runtime schema
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS vector"
+          aindy-runtime bootstrap-schema
+      - name: Witness user
+        run: |
+          python - <<'PY'
+          import os, secrets, uuid
+          from AINDY.db.database import SessionLocal
+          from AINDY.db.models.user import User
+          db = SessionLocal()
+          u = User(id=uuid.uuid4(), email="claw-ci@witness.local", hashed_password="!" + secrets.token_hex(16))
+          db.add(u)
+          db.commit()
+          # Written to the file, not stdout: a runtime log line on stdout would corrupt GITHUB_ENV.
+          with open(os.environ["GITHUB_ENV"], "a") as fh:
+              fh.write(f"AINDY_CLAW_USER_ID={u.id}\n")
+          print("witness user", u.id)
+          db.close()
+          PY
+      - name: pytest
+        run: |
+          before=$(psql "$DATABASE_URL" -Atc "select count(*) from effect_records")
+          python -m pytest tests -q -rs -p no:cacheprovider
+          after=$(psql "$DATABASE_URL" -Atc "select count(*) from effect_records")
+          # Liveness: the Postgres witness tests must have WRITTEN to the ledger. "No skip line"
+          # is not proof; a deselected or renamed test prints nothing either.
+          if [ "$after" -le "$before" ]; then
+            echo "::error::the Postgres witness tests did not write to effect_records ($before -> $after): the Postgres path went untested"
+            exit 1
+          fi
+          echo "witness tests wrote to the ledger: $before -> $after rows"
+
+  build:
+    name: Package Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Build sdist and wheel
+        run: |
+          python -m pip install --upgrade pip build twine
+          python -m build
+          python -m twine check dist/*
+      - name: Install the wheel outside the checkout and start the CLI
+        run: |
+          python -m venv /tmp/wheel-venv
+          /tmp/wheel-venv/bin/pip install -q dist/*.whl
+          cd /tmp
+          /tmp/wheel-venv/bin/claw --help
+          /tmp/wheel-venv/bin/python -c "import claw.gateway.server, claw_webchat; print('imports ok')"
+
+  pip-audit:
+    name: pip-audit (OSV)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Install (the server's extras)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libpq-dev
+          python -m pip install --upgrade pip pip-audit
+          # Editable, so --skip-editable leaves Claw itself out: "claw" is not this project on
+          # PyPI, and auditing that name would report someone else's advisories.
+          python -m pip install -e ".[aindy,telegram]"
+      - name: Run pip-audit
+        run: |
+          # No accepted findings. To accept one, add --ignore-vuln <ID> here with a dated reason.
+          # `set +e` keeps a findings exit (1) from killing the step before it is reported.
+          set +e
+          pip-audit --skip-editable --format json --output audit-results.json
+          rc=$?
+          set -e
+          if [ "$rc" -eq 0 ]; then echo "pip-audit: no known vulnerabilities"; exit 0; fi
+          python - <<'PY'
+          import json
+          data = json.load(open("audit-results.json"))
+          for p in data.get("dependencies", []):
+              for v in p.get("vulns", []):
+                  fix = ", ".join(v.get("fix_versions") or []) or "none"
+                  print(f"{p['name']} {p['version']}: {v['id']} {' '.join(v.get('aliases', []))} (fix: {fix})")
+          PY
+          exit "$rc"
+      - name: Upload audit results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pip-audit-results
+          path: audit-results.json
+          if-no-files-found: ignore
