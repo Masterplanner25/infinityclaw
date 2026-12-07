@@ -50,7 +50,16 @@ class ClawSessionManager:
         return self._locks[session_key]
 
     def get_or_create(self, session_key: str, provenance: Optional[dict] = None) -> SessionEntry:
-        return self._manager.get_or_create(session_key, provenance=provenance or {})
+        """Load or create the session, recording its ``agent_id`` in provenance on creation.
+
+        Claw's keys are plain strings, not ``nodus_state.SessionKey``, so nodus-session's
+        ``list_by_agent`` (and ``prune(agent_id=...)``) cannot read ``key.agent_id`` and falls
+        back to ``provenance["agent_id"]``. Every session Claw creates goes through here, so that
+        fallback always has an answer for an ``agent:<id>:...`` key. Explicit *provenance* wins.
+        """
+        return self._manager.get_or_create(
+            session_key, provenance={**_provenance_for(session_key), **(provenance or {})}
+        )
 
     def get_messages(self, session_key: str) -> list[dict]:
         """Return Anthropic-format message list for *session_key*.
@@ -58,7 +67,7 @@ class ClawSessionManager:
         Strips any extra fields added by nodus_session (e.g. timestamp)
         since the Anthropic API only accepts role + content.
         """
-        entry = self._manager.get_or_create(session_key)
+        entry = self.get_or_create(session_key)
         clean = []
         for m in entry.messages:
             if not isinstance(m, dict):
@@ -71,17 +80,31 @@ class ClawSessionManager:
 
     def append_user_message(self, session_key: str, content: str) -> None:
         msg = {"role": "user", "content": content}
+        self.get_or_create(session_key)  # create with provenance; append_message would not
         self._manager.append_message(session_key, msg)
 
     def append_assistant_message(self, session_key: str, content: str) -> None:
         msg = {"role": "assistant", "content": content}
+        self.get_or_create(session_key)
         self._manager.append_message(session_key, msg)
 
     def prune_if_needed(self, session_key: str) -> None:
-        entry = self._manager.get_or_create(session_key)
+        """Trim this session's stored transcript to ``max_messages`` (a backstop behind compaction).
+
+        This used to call ``SessionManager.prune(agent_id=session_key)``. That deletes whole
+        SESSIONS that break the policy's age / inactivity / per-agent limits, filtered by agent,
+        and was given a session key where it wanted an agent id, so it matched nothing; Claw's
+        policy sets none of those limits either. No transcript was ever trimmed, and the
+        ``ContextPruner`` built for it was never called.
+        """
+        entry = self.get_or_create(session_key)
         if len(entry.messages) > self._config.max_messages:
-            self._manager.prune(agent_id=session_key)
-            logger.debug("[session] pruned %s to %d messages", session_key, self._config.max_messages)
+            before = len(entry.messages)
+            kept = self._pruner.prune(list(entry.messages))
+            entry.messages[:] = kept
+            entry.touch()
+            self._store.save(entry)
+            logger.debug("[session] pruned %s from %d to %d messages", session_key, before, len(kept))
 
     async def compact_if_needed(self, session_key: str, turn) -> list[dict]:
         """Compact messages if they exceed the compaction threshold.
@@ -93,7 +116,7 @@ class ClawSessionManager:
             return messages
         compacted = await self._compactor.compact(messages, turn)
         # Write compacted list back: clear + re-append
-        entry = self._manager.get_or_create(session_key)
+        entry = self.get_or_create(session_key)
         entry.messages.clear()
         for msg in compacted:
             self._manager.append_message(session_key, msg)
@@ -101,10 +124,19 @@ class ClawSessionManager:
 
     def reset(self, session_key: str) -> None:
         """Clear the session's message history (daily reset)."""
-        entry = self._manager.get_or_create(session_key)
+        entry = self.get_or_create(session_key)
         entry.messages.clear()
         entry.touch()
         logger.info("[session] reset %s", session_key)
 
     def all_keys(self) -> list[str]:
         return list(self._locks.keys())
+
+
+def _provenance_for(session_key: str) -> dict:
+    """``{"agent_id": ...}`` for Claw's ``agent:<agent_id>:...`` keys (``SessionKeyBuilder``);
+    empty for the others (``cron:...``, ``weave:...``), which name no agent in the key."""
+    parts = session_key.split(":")
+    if len(parts) >= 2 and parts[0] == "agent" and parts[1]:
+        return {"agent_id": parts[1]}
+    return {}
