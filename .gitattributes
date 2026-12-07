@@ -1,0 +1,2 @@
+# Shell scripts run on Linux (deploy/): a CRLF copy breaks bash.
+*.sh text eol=lf
