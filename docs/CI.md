@@ -37,8 +37,8 @@ to `master`, on every push to `master`, weekly (Monday 08:00 UTC), and by hand (
 - **The audit upgrades `pip` and `setuptools` before installing.** The runner's Python bundles
   setuptools 79.0.1, which carries two build-time advisories (GHSA-h35f-9h28-mq5c, GHSA-xmj3-9gf7-h52w).
   Nothing in Claw's dependency tree requires setuptools, so auditing the bundled copy would report the
-  runner, not the project. (The server image, `python:3.11-slim`, bundles the same 79.0.1; upgrade it in
-  `~/claw-deploy/Dockerfile` the same way.)
+  runner, not the project. The server image, `python:3.11-slim`, bundles the same 79.0.1; `deploy/Dockerfile` upgrades it the
+  same way (deployed 2026-12-07; the image now carries setuptools 84.2.1).
 
 ---
 

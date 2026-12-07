@@ -60,10 +60,13 @@ so the soak is valid; size `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` if Claw ever fans 
 
 ## Server layout (all outside the app's clone; the app deploys with `up -d` only)
 
-- `~/claw` — this repo. `~/claw-deploy/` — `Dockerfile` (python:3.11-slim + gcc/libc6-dev/libpq-dev:
-  the runtime pins psycopg2, no Linux wheel), `docker-compose.yml` (project `claw`, joins
+- `~/claw` — this repo. `~/claw-deploy/` — `Dockerfile` (versioned as `deploy/Dockerfile`;
+  python:3.11-slim + gcc/libc6-dev/libpq-dev: the runtime pins psycopg2, no Linux wheel; upgrades
+  pip + setuptools first, see docs/CI.md), `docker-compose.yml` (project `claw`, joins
   `aindy-apps-monolith_default`), `claw.server.toml` (no secrets), `setup.sh` (idempotent, arg = branch),
-  `.env` (600), `run-suite.sh` (versioned in this repo as `deploy/run-suite.sh`).
+  `.env` (600), `run-suite.sh` (versioned as `deploy/run-suite.sh`). The two versioned files are
+  copies: after a change merges, `cp ~/claw/deploy/{Dockerfile,run-suite.sh} ~/claw-deploy/` (compose
+  builds from `../claw-deploy/Dockerfile`), then redeploy for a Dockerfile change.
 - Database `claw_suite` (same role) is the test suite's scratch database, made by `run-suite.sh`.
 - Database `claw_witness`, role `claw`, in the app's Postgres; runtime schema at Alembic 0022; witness
   user `c6800321-de7d-4bf1-abfd-544bebd117b6`. **Not in the app's nightly backup** — a soak database.
