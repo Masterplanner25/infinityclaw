@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Optional
 
 from nodus_memory import MemoryNode
+from nodus_memory.address import glob_match
 
 SCHEMA_VERSION = 1
 
@@ -169,13 +170,34 @@ class MemorySqliteStore:
         return matched[:limit]
 
     def search_by_path(self, path_glob: str, user_id: str, limit: int = 20) -> list[MemoryNode]:
+        """Nodes whose path matches *path_glob* under nodus_memory's rule (``glob_match``).
+
+        Not SQLite's ``GLOB``: there ``*`` crosses ``/`` and ``**`` means nothing special, while
+        nodus-memory 0.2.0 keeps ``*`` within one segment and lets a whole-segment ``**`` match zero
+        or more. Matching in Python keeps this store and ``InMemoryStore`` answering alike. The
+        user's rows are scanned newest first, as ``search_by_tags`` does.
+        """
         with self._lock:
             conn = self._connect()
             rows = conn.execute(
-                "SELECT * FROM memory_nodes WHERE user_id=? AND path GLOB ? ORDER BY created_at DESC LIMIT ?",
-                (user_id, path_glob, limit),
+                "SELECT * FROM memory_nodes WHERE user_id=? ORDER BY created_at DESC",
+                (user_id,),
             ).fetchall()
-        return [_row_to_node(r) for r in rows]
+        matched = [r for r in rows if glob_match(r["path"] or "", path_glob)]
+        return [_row_to_node(r) for r in matched[:limit]]
+
+    def record_usage(self, node_ids: list[str], user_id: str) -> None:
+        """Add one to ``usage_count`` of each node, as nodus_memory's ``recall`` does for the nodes it
+        returns (an optional store hook since nodus-memory 0.2.0). Without it the counts stayed 0."""
+        if not node_ids:
+            return
+        with self._lock:
+            conn = self._connect()
+            conn.executemany(
+                "UPDATE memory_nodes SET usage_count=usage_count+1 WHERE id=? AND user_id=?",
+                [(node_id, user_id) for node_id in node_ids],
+            )
+            conn.commit()
 
     def search_semantic(self, embedding: list[float], user_id: str, limit: int = 10) -> list[MemoryNode]:
         """Fallback: return most-recent nodes (no vector index in Phase 6)."""
