@@ -1142,13 +1142,22 @@ def build_app(config: ClawConfig) -> tuple[FastAPI, ClawGateway]:
 
         try:
             from nodus_observability_framework import init_observability
-            init_observability(
+            _obs = init_observability(
                 app,
                 service_name="claw-gateway",
                 env=os.environ.get("CLAW_ENV", "development"),
                 log_level=config.log_level,
                 include_health_router=False,
             )
+            # nodus-observability-framework 0.2.0 logs each FAILED step at WARNING, but a step
+            # skipped for a missing optional package only at DEBUG. One line names both.
+            _skipped = dict(getattr(_obs, "skipped", None) or {})
+            _unavailable = dict(getattr(_obs, "unavailable", None) or {})
+            if _skipped:
+                logger.warning("[gateway] observability: steps FAILED %s", _skipped)
+            if _unavailable:
+                logger.info("[gateway] observability: steps unavailable (optional package) %s",
+                            sorted(_unavailable))
         except Exception as exc:
             logger.warning("[gateway] observability init skipped: %s", exc)
 
