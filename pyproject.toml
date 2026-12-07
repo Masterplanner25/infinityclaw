@@ -18,7 +18,9 @@ dependencies = [
     "aiofiles>=24.0",
     "nodus-agent>=0.1.0",
     "nodus-llm>=0.1.0",
-    "nodus-session>=0.1.0",
+    # 0.2.0: the tested line. Claw no longer calls prune(); its sessions are trimmed in place
+    # (ClawSessionManager.prune_if_needed) and carry agent_id in provenance for list_by_agent.
+    "nodus-session>=0.2.0",
     "nodus-events>=0.1.0",
     "nodus-channels>=0.1.0",
     "nodus-adapter-base>=0.1.0",
