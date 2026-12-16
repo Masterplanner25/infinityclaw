@@ -50,6 +50,9 @@ dependencies = [
 # venv carried aindy-runtime 1.4.0 undeclared for months -- the same "depends on what the
 # runtime installs, not what it declares" shape the runtime files as PACK-DEBT-6 / DEBT-COMPAT-1.
 aindy = [
+    # 2.45.0: nodus-lang 6.7.0 (GHSA-v7q6: output crossing between programs run on several threads;
+    # Claw runs no Nodus program itself), starlette 1.10, OpenTelemetry 1.46.1. The runtime's
+    # tool seam (agents/, kernel/) is identical to 2.44.0.
     # 2.44.0: nodus-lang 6.4.0 (upstream security fixes GHSA-q4rf critical, GHSA-6qxw, GHSA-23q4),
     # and AINDY_TOOL_IDEMPOTENCY_STRICT defaults ON (DEC-148, the flip this soak evidenced) -- Claw's
     # [aindy] effects_strict still sets it explicitly.
@@ -59,7 +62,7 @@ aindy = [
     # thread. It also makes the SYSCALL strict lock the default (DEC-141); the tool seam's
     # [aindy] effects_strict is still Claw's own switch. (2.23.0 added effects_strict; 2.41.1 is a
     # guest memory-ceiling security fix.)
-    "aindy-runtime>=2.44.0,<3.0",
+    "aindy-runtime>=2.45.0,<3.0",
     "aindy-sdk>=1.0.1",  # 1.0.0's events.emit sent `type` for `event_type` (422 on every call)
 ]
 # claw_telegram imports aiogram lazily, so nothing declared it. 3.34 is the first that accepts the
