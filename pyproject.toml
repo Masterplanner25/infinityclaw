@@ -50,6 +50,9 @@ dependencies = [
 # venv carried aindy-runtime 1.4.0 undeclared for months -- the same "depends on what the
 # runtime installs, not what it declares" shape the runtime files as PACK-DEBT-6 / DEBT-COMPAT-1.
 aindy = [
+    # 2.46.0: memory expansion's similar half on by default (DEC-150) and an open provider
+    # circuit no longer writes audit rows (FR-72, DEC-151). Claw calls neither; the tool seam
+    # (agents/, kernel/) and the runtime's dependencies are unchanged from 2.45.1.
     # 2.45.1: dependency patch -- pymongo 4.20.3 (four upstream CVE fixes; Claw sets no Mongo),
     # cryptography 51, OpenTelemetry 1.46.2. No runtime code changed from 2.45.0.
     # 2.45.0: nodus-lang 6.7.0 (GHSA-v7q6: output crossing between programs run on several threads;
@@ -64,7 +67,7 @@ aindy = [
     # thread. It also makes the SYSCALL strict lock the default (DEC-141); the tool seam's
     # [aindy] effects_strict is still Claw's own switch. (2.23.0 added effects_strict; 2.41.1 is a
     # guest memory-ceiling security fix.)
-    "aindy-runtime>=2.45.1,<3.0",
+    "aindy-runtime>=2.46.0,<3.0",
     "aindy-sdk>=1.0.1",  # 1.0.0's events.emit sent `type` for `event_type` (422 on every call)
 ]
 # claw_telegram imports aiogram lazily, so nothing declared it. 3.34 is the first that accepts the
