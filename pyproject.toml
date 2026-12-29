@@ -50,6 +50,9 @@ dependencies = [
 # venv carried aindy-runtime 1.4.0 undeclared for months -- the same "depends on what the
 # runtime installs, not what it declares" shape the runtime files as PACK-DEBT-6 / DEBT-COMPAT-1.
 aindy = [
+    # 2.49.1: security patch -- starlette 1.11.2 (four upstream advisories). Claw's gateway runs on
+    # starlette but parses no forms and does not serve the runtime's MCP endpoint. agents/ and
+    # kernel/ are unchanged from 2.49.0.
     # 2.49.0: an event emitted inside a runtime request pipeline's handler now rides that request's
     # transaction (DEC-158). Claw's tool seam runs outside the runtime's request pipeline, so its
     # events are unchanged. Also: plugin signing usable (AINDY_TRUSTED_SIGNING_KEYS; Claw loads no
@@ -78,7 +81,7 @@ aindy = [
     # thread. It also makes the SYSCALL strict lock the default (DEC-141); the tool seam's
     # [aindy] effects_strict is still Claw's own switch. (2.23.0 added effects_strict; 2.41.1 is a
     # guest memory-ceiling security fix.)
-    "aindy-runtime>=2.49.0,<3.0",
+    "aindy-runtime>=2.49.1,<3.0",
     "aindy-sdk>=1.0.1",  # 1.0.0's events.emit sent `type` for `event_type` (422 on every call)
 ]
 # claw_telegram imports aiogram lazily, so nothing declared it. 3.34 is the first that accepts the
