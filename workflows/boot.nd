@@ -1,11 +1,8 @@
-// Boot workflow — runs once at gateway startup after all channels are connected.
-// Checks workspace, logs startup state, fires any pending deferred jobs.
-
-workflow "claw:boot" {
-  description = "Post-startup boot sequence"
-
-  step "log_ready" {
-    log "Claw gateway boot complete"
-    // TODO Phase 6: emit startup event to EventBus, trigger deferred jobs
-  }
+// Placeholder: prints one line. The gateway does not run this file; its startup is
+// ClawGateway.startup() in claw/gateway/server.py.
+workflow claw_boot {
+    step log_ready {
+        print("Claw gateway boot complete")
+    }
 }
+run_workflow(claw_boot)

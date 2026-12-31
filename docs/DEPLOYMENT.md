@@ -35,7 +35,7 @@ Enable with `aindy.mounted = true` in `claw.toml`. Running `claw start` in mount
 
 - Python 3.11 or later
 - An Anthropic API key
-- `pip install -e .` run from the repo root (or `pip install infinityclaw` for a package install)
+- `pip install -e .` run from the repo root. Claw is not on PyPI: `claw` there is a different project
 
 No database server, message broker, or container runtime is required for a basic deployment. All state is SQLite files in `state_dir` (default `~/.claw/`).
 
