@@ -58,3 +58,6 @@ openclaw_research/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Written by `nodus run`
+.nodus/

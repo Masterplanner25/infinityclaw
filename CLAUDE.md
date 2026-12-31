@@ -305,7 +305,9 @@ Design and architecture docs:
 
 ## Nodus DSL (`workflows/*.nd`)
 
-**nodus-lang 4.0.8** — `pip install nodus-lang`. Bytecode version 4.
+**The four files are placeholders and the gateway runs none of them** (2026-12-30). Until then they
+were in a syntax Nodus never accepted. nodus-lang comes in with the other packages; check the
+installed version with `pip show nodus-lang`.
 
 ```powershell
 venv\Scripts\nodus.exe run workflows/boot.nd
