@@ -216,9 +216,9 @@ Conversation session behaviour.
 | `max_messages` | integer | `200` | Message count at which the history is pruned (oldest messages removed). |
 | `compaction_threshold` | integer | `40` | Message count at which the LLM is called to summarize the conversation. |
 | `compaction_keep_recent` | integer | `20` | Messages kept verbatim after compaction (most recent). |
-| `reset.enabled` | bool | `true` | Enable daily session reset. |
-| `reset.hour` | integer | `4` | Hour of day (local time) for session reset. |
-| `reset.minute` | integer | `0` | Minute for session reset. |
+| `reset.enabled` | bool | `true` | Clear every session's message history once a day. Long-term memory is kept. A session with a turn in progress is cleared when the turn ends, or skipped and logged after 60 s. Set to `false` to keep conversations until restart. **Nothing implemented this before 2026-12-31.** |
+| `reset.hour` | integer | `4` | Hour of day, 0–23, in the gateway process's local time (UTC in the server image) for session reset. |
+| `reset.minute` | integer | `0` | Minute, 0–59, for session reset. |
 | `identity_links` | dict | `{}` | Link peer IDs across channels to the same identity: `{ alice = ["discord:123", "telegram:456"] }`. |
 
 ```toml

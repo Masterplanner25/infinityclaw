@@ -10,23 +10,29 @@
 - **The November soak is over.** It was the evidence for the runtime turning tool-path strict mode on
   by default (DEC-148, aindy-runtime 2.44.0). `[aindy] effects_strict` still sets it explicitly.
 
-## This session (docs, license, placeholders; no change to `claw/` or the adapters)
+## This session (docs, license, placeholders: #23)
 
 - MIT `LICENSE`, declared in `pyproject.toml`. That needs setuptools 77.0.3 or later to build.
 - README checked against a clean install (WebChat only, throwaway home, placeholder key) and corrected.
   `check`, `doctor`, `agents list`, `cron list`, `status`, `/health`, `/ready` and WebChat's page all
   worked. No turn was run against the real LLM, and no channel but WebChat was started.
-- **The four `workflows/*.nd` files had never parsed**, and nothing in Claw runs them. They are valid
-  Nodus now, and the README calls them placeholders.
+- **The four `workflows/*.nd` files had never parsed**, and nothing in Claw ran them. They became valid
+  placeholders; the second PR replaced `session_reset.nd` with a real program.
 - `docs/DEPLOYMENT.md` offered `pip install infinityclaw`. No such package exists.
 
-**Merging does not deploy.** Nothing here needs a redeploy; the next one picks it up.
+## Second PR (2026-12-31): the daily session reset, in Nodus
+
+- `[session.reset]` was documented and on by default, but nothing read it and nothing called `reset()`.
+  `claw/programs/session_reset.nd` now does it, run by `claw/sessions/daily_reset.py`.
+- **It changes the live bot at the next deploy**: every conversation's history is cleared at 04:00
+  container time, which is UTC. To choose, set `[session.reset]` in `claw.server.toml` before deploying.
+- After deploying, look for `next daily reset at` in the log at startup, and `daily reset: cleared=`
+  after the first one.
+
+**Merging does not deploy.**
 
 ## Open
 
-- **Should Claw run any Nodus?** It is described as the first agent on the Nodus ecosystem and uses its
-  Python packages, but runs no Nodus program. The daily session reset or the heartbeat is the natural
-  first one.
 - **Eleven declared `nodus-*` packages are never imported by name**: agent, circuit-breaker, delivery,
   events, extensions, gateway, governance, mcp, protocol, retry, router. Some may be needed by others
   that are. Not removed, because this is what the live image installs.

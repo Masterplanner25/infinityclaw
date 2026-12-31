@@ -7,7 +7,7 @@
 - GitHub: https://github.com/Masterplanner25/infinityclaw
 - Package version: 0.1.0
 - Python: 3.11+ (venv at `C:\dev\claw\venv`)
-- Tests: `pytest tests/ -q` → 322 passed, 3 skipped `live_llm` (`CLAW_LIVE_LLM=1`) when a bootstrapped Postgres is configured, as in CI; locally without one the 2 Postgres witness tests also skip. Never break it.
+- Tests: `pytest tests/ -q` → 333 passed, 3 skipped `live_llm` (`CLAW_LIVE_LLM=1`) when a bootstrapped Postgres is configured, as in CI; locally without one the 2 Postgres witness tests also skip. Never break it.
 - **`master` is protected: every change is a PR, and four required checks must pass on a branch up to date with `master`** — `Lint`, `Tests (PostgreSQL)`, `Package Build`, `pip-audit (OSV)` (`.github/workflows/ci.yml`). Admins included. What each proves, how to reproduce it, and the rules for changing them: `docs/CI.md`. A required check gets no `paths:` filter and no job-level `if:`; renaming a job renames the check.
 - `tests/conftest.py` fails any test whose `check(...)` recorded FAIL (it used to pass silently). **Never add a test that reruns the suite or another test file in a subprocess** — one recursed into itself and orphaned interpreters on Windows.
 
@@ -305,8 +305,13 @@ Design and architecture docs:
 
 ## Nodus DSL (`workflows/*.nd`)
 
-**The four files are placeholders and the gateway runs none of them** (2026-12-30). Until then they
-were in a syntax Nodus never accepted. nodus-lang comes in with the other packages; check the
+**`claw/programs/session_reset.nd` is the one the gateway runs**: `claw/sessions/daily_reset.py` runs it
+daily at `[session.reset]`'s time. A host function there must **return** a failure, because a Python
+exception ends the program and `catch` does not see it. It is not a `workflow` on purpose: a workflow
+stores run state on disk, in the process that embeds aindy-runtime, and a reset has nothing to resume.
+
+**The three files in `workflows/` are placeholders and the gateway runs none of them.** Before
+2026-12-30 they were in a syntax Nodus never accepted. nodus-lang comes in with the other packages; check the
 installed version with `pip show nodus-lang`.
 
 ```powershell
