@@ -1,7 +1,0 @@
-// Placeholder: prints one line and resets nothing. No schedule runs this file.
-workflow claw_session_reset {
-    step reset {
-        print("Session reset: placeholder, no sessions were cleared")
-    }
-}
-run_workflow(claw_session_reset)

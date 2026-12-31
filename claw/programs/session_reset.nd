@@ -1,0 +1,28 @@
+// The daily session reset. claw/sessions/daily_reset.py runs this at [session.reset]'s time.
+//
+// Host functions:
+//   sessions_with_history()   keys of the sessions that hold messages
+//   reset_session(key)        "cleared"; "busy" if a turn held the session throughout;
+//                             anything else says why it failed
+//   report(cleared, busy, failed)
+//
+// One session that cannot be reset must not keep the others from it, which is why
+// reset_session answers instead of raising: a Python exception would end this program.
+fn main() {
+    let cleared = 0
+    let busy = []
+    let failed = []
+    for key in sessions_with_history() {
+        let outcome = reset_session(key)
+        if (outcome == "cleared") {
+            cleared += 1
+        } else if (outcome == "busy") {
+            busy = list_push(busy, key)
+        } else {
+            failed = list_push(failed, "\(key): \(outcome)")
+        }
+    }
+    report(cleared, busy, failed)
+}
+
+main()

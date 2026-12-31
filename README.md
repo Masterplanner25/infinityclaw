@@ -10,7 +10,7 @@ Infinity Claw is a personal AI assistant that runs live on a server, with Telegr
 
 | Layer | Technology |
 |---|---|
-| Nodus packages | Session, memory, channel, LLM, auth and observability libraries from the [Nodus ecosystem](https://github.com/Masterplanner25/Nodus). Claw is written in Python and runs no Nodus program itself (see [Nodus workflows](#nodus-workflows)) |
+| Nodus packages | Session, memory, channel, LLM, auth and observability libraries from the [Nodus ecosystem](https://github.com/Masterplanner25/Nodus). The daily session reset is a Nodus program (see [Nodus programs](#nodus-programs)); the rest of Claw is Python |
 | Execution kernel | [aindy-runtime](https://github.com/Masterplanner25/aindy-runtime), optional: turn events, MAS memory, and a tool seam that refuses to send the same message twice. The version floor is in `pyproject.toml` |
 | Gateway | FastAPI + WebSocket + REST control plane |
 | Channels | WebChat (built-in), Discord, Telegram, Slack, Matrix, Signal |
@@ -126,11 +126,15 @@ claw restore            # restore them from an archive
 
 ---
 
-## Nodus workflows
+## Nodus programs
 
-`workflows/` holds four small `.nd` files: `boot`, `bootstrap`, `heartbeat` and `session_reset`.
-**They are placeholders.** Each prints one line, and nothing in the gateway runs them: startup,
-cron and session handling are Python. Run one with:
+`claw/programs/session_reset.nd` is the daily session reset. At `[session.reset]`'s time (04:00 local,
+on by default) the gateway runs it in an embedded Nodus runtime with no network, subprocess or
+environment access. It clears each conversation's history, lets a turn in progress finish first, and
+reports any session it could not clear. Long-term memory is kept.
+
+`workflows/` holds three more `.nd` files: `boot`, `bootstrap` and `heartbeat`. **They are
+placeholders.** Each prints one line, and nothing in the gateway runs them. Run one with:
 
 ```bash
 nodus run workflows/boot.nd
@@ -152,6 +156,7 @@ claw/               # core package
   gateway/          # FastAPI app, WebSocket handlers, auth middleware
   knowledge/        # workspace file index, SQLite FTS5 (optional)
   memory/           # MemoryManager, SQLite store, recall injection
+  programs/         # Nodus programs the gateway runs
   permissions/      # per-agent capability enforcement
   routing/          # binding resolver, inbound envelope
   sessions/         # session manager, compactor, pruner, key builder

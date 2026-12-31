@@ -27,7 +27,7 @@ class ClawSessionManager:
     - Per-session asyncio.Lock so concurrent inbound messages for the same
       session are processed in FIFO order (not via nodus_queue which is a
       distributed job queue, not a per-session serializer).
-    - Daily reset logic aligned with SessionConfig.reset.
+    - reset() and keys_with_history(), which the daily reset (daily_reset.py) is built on.
     - Context pruning via ContextPruner.
     """
 
@@ -131,6 +131,10 @@ class ClawSessionManager:
 
     def all_keys(self) -> list[str]:
         return list(self._locks.keys())
+
+    def keys_with_history(self) -> list[str]:
+        """Keys of the stored sessions that hold messages."""
+        return [str(entry.key) for entry in self._store.list_all() if entry.messages]
 
 
 def _provenance_for(session_key: str) -> dict:

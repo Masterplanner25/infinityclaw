@@ -101,8 +101,8 @@ class DmScopeEnum(str):
 
 class ResetConfig(BaseModel):
     enabled: bool = True
-    hour: int = 4    # 4 AM local time
-    minute: int = 0
+    hour: int = Field(default=4, ge=0, le=23)    # local time
+    minute: int = Field(default=0, ge=0, le=59)
 
 
 class SessionConfig(BaseModel):

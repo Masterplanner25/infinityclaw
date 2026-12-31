@@ -319,6 +319,14 @@ class ClawGateway:
             if not isinstance(adapter, WebChatAdapter):
                 self._start_listener(adapter)
 
+        # Daily session reset — [session.reset], on by default
+        if self.config.session.reset.enabled:
+            from claw.sessions.daily_reset import DailyReset
+            self._listener_tasks["daily-session-reset"] = asyncio.create_task(
+                DailyReset(self.session_manager, self.config.session.reset).run_forever(),
+                name="daily-session-reset",
+            )
+
         # Coordination — delegation tool (optional; requires coordination.enabled = true)
         if self.config.coordination.enabled:
             from claw.coordination.dispatcher import AgentDispatcher

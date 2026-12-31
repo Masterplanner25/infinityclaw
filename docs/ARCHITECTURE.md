@@ -276,7 +276,7 @@ Claw routes mounted inside a larger AINDY FastAPI app. Health and observability 
 | Language | Python 3.11+ |
 | Framework | FastAPI + Starlette + WebSocket |
 | LLM client | `anthropic.AsyncAnthropic` (streaming) |
-| Nodus packages | Session, memory, channel, LLM, auth, observability (`pyproject.toml`). Claw runs no Nodus program |
+| Nodus packages | Session, memory, channel, LLM, auth, observability (`pyproject.toml`). The daily session reset is a Nodus program (`claw/programs/`) |
 | Execution kernel | aindy-runtime, optional (floor in `pyproject.toml`) |
 | Scheduling | APScheduler |
 | Memory (local) | SQLite (`sqlite3`) |

@@ -45,6 +45,8 @@ dependencies = [
     # 0.3.0: the first that admits bcrypt 5 (aindy-runtime 2.44.0 pins bcrypt==5.1.0); 0.2.0 moved
     # its JWT backend from python-jose to PyJWT. Capped at the tested line.
     "nodus-auth>=0.3.0,<0.4",
+    # Runs claw/programs/*.nd. 6.7.0: runs on different threads no longer share output (GHSA-v7q6).
+    "nodus-lang>=6.7.0",
 ]
 
 [project.optional-dependencies]
@@ -104,3 +106,6 @@ markers = [
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["claw*", "claw_webchat*"]
+
+[tool.setuptools.package-data]
+claw = ["programs/*.nd"]
