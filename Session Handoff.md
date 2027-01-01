@@ -1,12 +1,14 @@
-# Session Handoff — Infinity Claw — 2026-12-30
+# Session Handoff — Infinity Claw — 2027-01-01
 
 > This file holds the last session only. Earlier ones are in git history.
 
 ## State
 
-- **Claw is live** on the app server: container `claw-witness`, Telegram polling. It went to
-  aindy-runtime 2.49.1 on 2026-12-29 05:01Z (#22), per the aindy-runtime handoff. This session did
-  not connect to the server, so nothing about it was re-checked.
+- **Claw is live** on the app server: container `claw-witness`, Telegram polling. `e751b8d`
+  (#23 and #24) was deployed on 2026-12-31 at 13:44Z, on aindy-runtime 2.49.1 and nodus-lang 6.7.0.
+  The build before it is on the server as the image `claw-rollback:2026-12-31`.
+- **The daily reset is set for 11:00 UTC, 4 am Phoenix.** The first was due 2027-01-01 11:00Z and had
+  not happened when this was written. Check: `docker logs claw-witness 2>&1 | grep "daily reset"`.
 - **The November soak is over.** It was the evidence for the runtime turning tool-path strict mode on
   by default (DEC-148, aindy-runtime 2.44.0). `[aindy] effects_strict` still sets it explicitly.
 
@@ -24,8 +26,8 @@
 
 - `[session.reset]` was documented and on by default, but nothing read it and nothing called `reset()`.
   `claw/programs/session_reset.nd` now does it, run by `claw/sessions/daily_reset.py`.
-- **It changes the live bot at the next deploy**: every conversation's history is cleared at 04:00
-  container time, which is UTC. To choose, set `[session.reset]` in `claw.server.toml` before deploying.
+- It clears every conversation's history at the time `[session.reset]` gives, in container time (UTC).
+  The server's `claw.server.toml` sets `hour = 11`; that file is only on the server.
 - After deploying, look for `next daily reset at` in the log at startup, and `daily reset: cleared=`
   after the first one.
 
