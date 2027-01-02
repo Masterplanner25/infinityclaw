@@ -54,6 +54,11 @@ dependencies = [
 # venv carried aindy-runtime 1.4.0 undeclared for months -- the same "depends on what the
 # runtime installs, not what it declares" shape the runtime files as PACK-DEBT-6 / DEBT-COMPAT-1.
 aindy = [
+    # 2.50.0: nodus-lang 6.9.0 (upstream security release), and a script started by an API key or MCP
+    # grant is held to that credential's scopes (DEC-161/162; Claw starts no runtime scripts, and
+    # runs its own session_reset.nd on nodus-lang directly). SCHEMA STEP: three nullable columns
+    # (Alembic 0023) -- an existing database needs `aindy-runtime bootstrap-schema --reconcile`
+    # once; without the flag the command exits 3.
     # 2.49.2: security patch -- runtime memory feedback and child links check the node's owner (Claw
     # uses neither), and nodus-lang 6.8.0 (GHSA-jcm2-32jj-vqcq). Claw runs one Nodus program, its own
     # session_reset.nd, which makes no file calls; tests/test_daily_session_reset.py covers it.
@@ -88,7 +93,7 @@ aindy = [
     # thread. It also makes the SYSCALL strict lock the default (DEC-141); the tool seam's
     # [aindy] effects_strict is still Claw's own switch. (2.23.0 added effects_strict; 2.41.1 is a
     # guest memory-ceiling security fix.)
-    "aindy-runtime>=2.49.2,<3.0",
+    "aindy-runtime>=2.50.0,<3.0",
     "aindy-sdk>=1.0.1",  # 1.0.0's events.emit sent `type` for `event_type` (422 on every call)
 ]
 # claw_telegram imports aiogram lazily, so nothing declared it. 3.34 is the first that accepts the
