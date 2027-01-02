@@ -35,7 +35,13 @@ if [ -z "$(echo "SELECT 1 FROM pg_database WHERE datname='${SUITE_DB}'" | psql_a
   echo "CREATE DATABASE ${SUITE_DB} OWNER claw" | psql_app
 fi
 docker exec -i "$PG" sh -c "psql -v ON_ERROR_STOP=1 -U \"\$POSTGRES_USER\" -d ${SUITE_DB} -Atq -c 'CREATE EXTENSION IF NOT EXISTS vector'"
-run_claw claw aindy-runtime bootstrap-schema 2>&1 | tail -2
+# --reconcile: this database outlives the image, so a release that adds columns (2.50.0 did) exits 3
+# without it. Additive only, and only ever claw_suite. A failure stops here: piped into `tail`, it
+# was hidden, and the suite would have run on the old schema.
+if ! OUT=$(run_claw claw aindy-runtime bootstrap-schema --reconcile 2>&1); then
+  echo "$OUT" | tail -20; echo "FAIL: could not bring ${SUITE_DB} to the image's schema"; exit 1
+fi
+echo "$OUT" | tail -2
 
 echo "== suite user"
 OUT=$(run_claw claw python - 2>&1 <<'PY'
